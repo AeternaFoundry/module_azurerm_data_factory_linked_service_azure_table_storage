@@ -2,9 +2,9 @@ variable "data_factory_linked_service_azure_table_storages" {
   description = <<EOT
 Map of data_factory_linked_service_azure_table_storages, attributes below
 Required:
-    - connection_string
-    - connection_string_key_vault_id (optional, alternative to connection_string)
-    - connection_string_key_vault_secret_name (optional, alternative to connection_string)
+    - connection_string (or both of the two fields below)
+    - connection_string_key_vault_id (with connection_string_key_vault_secret_name, reads connection_string from Key Vault instead)
+    - connection_string_key_vault_secret_name (with connection_string_key_vault_id, reads connection_string from Key Vault instead)
     - data_factory_id
     - name
 Optional:
@@ -13,10 +13,15 @@ Optional:
     - description
     - integration_runtime_name
     - parameters
+    - timeouts (block):
+        - create (optional)
+        - delete (optional)
+        - read (optional)
+        - update (optional)
 EOT
 
   type = map(object({
-    connection_string                       = string
+    connection_string                       = optional(string)
     connection_string_key_vault_id          = optional(string)
     connection_string_key_vault_secret_name = optional(string)
     data_factory_id                         = string
@@ -26,7 +31,21 @@ EOT
     description                             = optional(string)
     integration_runtime_name                = optional(string)
     parameters                              = optional(map(string))
+    timeouts = optional(object({
+      create = optional(string)
+      delete = optional(string)
+      read   = optional(string)
+      update = optional(string)
+    }))
   }))
+  validation {
+    condition = alltrue([
+      for k, v in var.data_factory_linked_service_azure_table_storages : (
+        v.connection_string != null || (v.connection_string_key_vault_id != null && v.connection_string_key_vault_secret_name != null)
+      )
+    ])
+    error_message = "must set connection_string, or both connection_string_key_vault_id and connection_string_key_vault_secret_name"
+  }
   validation {
     condition = alltrue([
       for k, v in var.data_factory_linked_service_azure_table_storages : (
@@ -38,7 +57,7 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.data_factory_linked_service_azure_table_storages : (
-        length(v.connection_string) > 0
+        v.connection_string == null || (length(v.connection_string) > 0)
       )
     ])
     error_message = "must not be empty"
